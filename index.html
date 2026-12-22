@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK 3.0 Studio — Học & Luyện Tập Tiếng Trung Chuẩn Phổ Thông (HSK 1 → HSK 4B)</title>
+  <meta name="description" content="Ứng dụng học và làm bài tiếng Trung chuẩn giáo trình New HSK 3.0 cho người Việt: trọn bộ 68 bài học (HSK 1–4B), 1.900 từ vựng tách âm tiết thanh điệu, flashcard, 257 bài khóa, 1.859 bài tập tương tác và 518 audio gốc FLTRP." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c83e37'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='36' font-family='sans-serif' font-weight='bold'%3E汉%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-row">
+          <button id="mobile-menu-btn" type="button" aria-label="Mở danh sách bài học" class="btn btn-icon mobile-only">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+          <div class="brand-seal hanzi">汉</div>
+          <div style="min-width:0;">
+            <div class="brand-title-row">
+              <h1 class="brand-title">HSK 3.0 Studio</h1>
+              <span class="badge studio-badge hide-sm">HSK 1 → HSK 4B · 68 bài</span>
+            </div>
+            <p class="brand-sub">1.900 từ vựng · 1.859 bài tập · 518 audio gốc FLTRP</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="toggle-theme-btn" type="button" title="Chuyển chế độ Sáng / Tối" class="btn">🌙 Tối</button>
+          <button id="toggle-pinyin-btn" type="button" class="btn">Pinyin: Bật</button>
+          <button id="toggle-tone-btn" type="button" class="btn hide-sm">Màu thanh điệu: Bật</button>
+          <button id="toggle-speed-btn" type="button" title="Tốc độ phát Audio gốc & TTS" class="btn">🔊 1.0x</button>
+          <select id="voice-select" title="Chọn giọng Phổ thông zh-CN cho nút đọc câu đơn lẻ" class="select-ctrl voice-select hide-sm">
+            <option value="">Đang dò giọng zh-CN...</option>
+          </select>
+          <button id="open-dict-btn" type="button" class="btn btn-primary">Từ điển (1.900)</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Floating Studio Audio Player -->
+    <div id="studio-player-bar" class="studio-bar hidden">
+      <div class="studio-bar-inner">
+        <button id="sp-play-btn" type="button" class="btn btn-primary">⏸ Tạm dừng</button>
+        <div class="studio-bar-info">
+          <div class="flex-row" style="min-width:0;">
+            <span class="badge studio-badge">🎙 Audio gốc FLTRP</span>
+            <span id="sp-title" style="font-size:12px;font-weight:600;">Đang phát...</span>
+          </div>
+          <div class="studio-seek-wrap">
+            <input id="sp-seek" type="range" min="0" max="100" value="0" step="0.1" class="studio-seek" />
+            <span id="sp-time" class="time-readout">0:00 / 0:00</span>
+          </div>
+        </div>
+        <button id="sp-close-btn" type="button" class="btn btn-sm">✕</button>
+      </div>
+    </div>
+
+    <!-- Main 2-Pane Container -->
+    <div class="main-container">
+      <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-head">
+          <div class="sidebar-top-row">
+            <span class="sidebar-label">Lộ trình New HSK 3.0 (68 bài)</span>
+            <button id="close-drawer-btn" type="button" class="btn btn-sm mobile-only">Đóng</button>
+          </div>
+          <div id="global-stats" class="stats-grid"></div>
+          <input id="lesson-search-input" type="text" placeholder="Tìm nhanh bài học (vd: 烤鸭, sân bay)..." class="input-ctrl" />
+          <div class="level-grid" id="level-filter-bar">
+            <button data-level="ALL" class="pill level-btn active">Tất cả (68)</button>
+            <button data-level="HSK 1" class="pill level-btn">HSK 1 (15)</button>
+            <button data-level="HSK 2" class="pill level-btn">HSK 2 (15)</button>
+            <button data-level="HSK 3" class="pill level-btn">HSK 3 (18)</button>
+            <button data-level="HSK 4A" class="pill level-btn">HSK 4A (10)</button>
+            <button data-level="HSK 4B" class="pill level-btn">HSK 4B (10)</button>
+          </div>
+        </div>
+        <nav id="lesson-list" class="lesson-nav"></nav>
+      </aside>
+
+      <main id="workspace" class="workspace">
+        <div class="card" style="text-align:center;padding:40px 20px;color:var(--muted-foreground);">
+          Đang tải dữ liệu trọn bộ 68 bài học New HSK 3.0 (HSK 1 → HSK 4B)...
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script defer src="./assets/app.js"></script>
+</body>
+</html>

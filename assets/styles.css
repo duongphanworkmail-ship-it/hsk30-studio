@@ -60,6 +60,21 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   font-family: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', 'Hiragino Sans GB', 'Heiti SC', system-ui, sans-serif;
   letter-spacing: 0.02em;
 }
+ruby.py-r {
+  ruby-position: over;
+  ruby-align: center;
+}
+ruby.py-r rt {
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0;
+  padding: 0 1.5px;
+  user-select: none;
+}
+.has-py { line-height: 2.35 !important; }
+.chip-py { padding-top: 6px !important; padding-bottom: 5px !important; line-height: 1.9; }
 
 /* Layout */
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }

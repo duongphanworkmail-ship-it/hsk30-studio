@@ -284,6 +284,53 @@
     }
 
     // ================= 3. COMPACT SYLLABLE TONE RENDERER =================
+    function detectToneChar(syl) {
+      const sl = String(syl || '').toLowerCase();
+      if (/[āēīōūǖ]/.test(sl)) return 1;
+      if (/[áéíóúǘńḿ]/.test(sl)) return 2;
+      if (/[ǎěǐǒǔǚň]/.test(sl)) return 3;
+      if (/[àèìòùǜǹ]/.test(sl)) return 4;
+      return 0;
+    }
+
+    function renderZhPy(text, pyStr) {
+      const raw = String(text || '');
+      if (!state.showPinyin || !pyStr) return esc(raw);
+      const syls = String(pyStr).trim().split(/\s+/).filter(Boolean);
+      if (!syls.length) return esc(raw);
+      let idx = 0, out = '';
+      for (const ch of raw) {
+        if (/[\u4e00-\u9fff]/.test(ch) && idx < syls.length) {
+          const syl = syls[idx++];
+          const cls = state.toneColors ? `tone-${detectToneChar(syl)}` : 'text-muted';
+          out += `<ruby class="py-r">${esc(ch)}<rt class="${cls}">${esc(syl)}</rt></ruby>`;
+        } else {
+          out += esc(ch);
+        }
+      }
+      return out;
+    }
+
+    function renderZhPyCursor(seg, syls, cursor) {
+      const raw = String(seg || '');
+      if (!state.showPinyin || !syls || !syls.length) return esc(raw);
+      let out = '';
+      for (const ch of raw) {
+        if (/[\u4e00-\u9fff]/.test(ch) && cursor.i < syls.length) {
+          const syl = syls[cursor.i++];
+          const cls = state.toneColors ? `tone-${detectToneChar(syl)}` : 'text-muted';
+          out += `<ruby class="py-r">${esc(ch)}<rt class="${cls}">${esc(syl)}</rt></ruby>`;
+        } else {
+          out += esc(ch);
+        }
+      }
+      return out;
+    }
+
+    function renderPinyinInlineBtn() {
+      return `<button type="button" class="inline-pinyin-toggle btn ${state.showPinyin ? 'btn-primary' : ''}">Pinyin: ${state.showPinyin ? 'Đang bật' : 'Đang tắt'}</button>`;
+    }
+
     function renderCompactSyllables(scStr, fallbackPy) {
       if (!state.showPinyin) return '';
       if (scStr) {
@@ -474,7 +521,7 @@
                 <span class="text-muted" style="font-size:12px;">${esc(lesson.src)}</span>
               </div>
               <div class="flex-row">
-                <h2 class="hanzi lesson-title-zh">${esc(lesson.zh)}</h2>
+                <h2 class="hanzi lesson-title-zh ${state.showPinyin ? 'has-py' : ''}">${renderZhPy(lesson.zh, lesson.py)}</h2>
                 <button type="button" data-speak="${esc(lesson.zh)}" title="Đọc tiêu đề (TTS zh-CN)" class="speak-btn btn btn-sm">🔊 TTS zh-CN</button>
               </div>
               <p class="lesson-title-vi">${esc(lesson.vi)}</p>
@@ -598,7 +645,10 @@
               <h3 style="margin:0;font-size:16px;font-weight:700;">Hội thoại & Bài khóa (课文)</h3>
               <p class="text-muted" style="margin:2px 0 0;font-size:12px;">${hasInPageAudio ? 'Nhúng sẵn <strong>🎙 Audio gốc FLTRP (giọng Bắc Kinh chuẩn)</strong> phát trực tiếp ngay trong trang.' : 'Mỗi bài khóa gắn trực tiếp <strong>🎙 Audio gốc FLTRP (Drive)</strong> + nút đọc TTS zh-CN từng câu.'}</p>
             </div>
-            <button type="button" id="toggle-trans-btn" class="btn">${state.showTranslations ? 'Ẩn bản dịch tiếng Việt' : 'Hiện bản dịch tiếng Việt'}</button>
+            <div class="flex-row">
+              ${renderPinyinInlineBtn()}
+              <button type="button" id="toggle-trans-btn" class="btn">${state.showTranslations ? 'Ẩn bản dịch tiếng Việt' : 'Hiện bản dịch tiếng Việt'}</button>
+            </div>
           </div>
           ${lesson.dlg.map(d => `
             <article class="card card-stack">
@@ -607,13 +657,14 @@
                 ${d.audio ? renderAudioActionButton(d.audio, `${lesson.lv} Bài ${lesson.num} — ${d.title}`, true) : ''}
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                ${d.lines.map(line => {
+                ${d.lines.map((line, li) => {
                   const p = splitBilingualLine(line);
+                  const linePy = (d.lpy && d.lpy[li]) || '';
                   if (p.zh) {
                     return `
                       <div class="sub-card flex-start-between">
                         <div style="min-width:0;">
-                          <div class="hanzi" style="font-size:16px;font-weight:500;line-height:1.6;">${esc(p.zh)}</div>
+                          <div class="hanzi ${state.showPinyin && linePy ? 'has-py' : ''}" style="font-size:16px;font-weight:500;line-height:1.6;">${renderZhPy(p.zh, linePy)}</div>
                           ${p.vi && state.showTranslations ? `<div class="text-muted" style="font-size:13px;margin-top:3px;">${esc(p.vi)}</div>` : ''}
                         </div>
                         <button type="button" data-speak="${esc(p.zh)}" title="Đọc câu đơn lẻ (TTS zh-CN)" class="speak-btn btn btn-sm" style="flex-shrink:0;">🔊</button>
@@ -791,6 +842,10 @@
     function renderGrammarTab(lesson) {
       return `
         <div class="card-stack">
+          <div class="flex-between">
+            <span class="text-muted" style="font-size:12px;">Bật/tắt Pinyin cho các ví dụ ngữ pháp tiếng Trung:</span>
+            ${renderPinyinInlineBtn()}
+          </div>
           ${lesson.grm.map((g, i) => `
             <section class="card card-stack">
               <div class="section-head" style="justify-content:flex-start;">
@@ -798,12 +853,13 @@
                 <h3 style="margin:0;font-size:15px;font-weight:700;">${esc(g.title.replace(/^\d+\.\s*/, ''))}</h3>
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                ${g.details.map(line => {
+                ${g.details.map((line, di) => {
                   const isFormula = /^(Cấu trúc|Công thức|Phân biệt|Lưu ý|Định nghĩa|Ý nghĩa)/i.test(line);
                   const hasZh = /[\u4e00-\u9fff]{2,}/.test(line);
+                  const linePy = (g.dpy && g.dpy[di]) || '';
                   return `
                     <div class="${isFormula ? 'sub-card' : ''} flex-start-between" style="font-size:13px;${isFormula ? 'font-weight:500;' : 'padding-left:6px;'}">
-                      <span class="hanzi">${esc(line)}</span>
+                      <span class="hanzi ${state.showPinyin && linePy ? 'has-py' : ''}">${renderZhPy(line, linePy)}</span>
                       ${hasZh ? `<button type="button" data-speak="${esc(line)}" title="Đọc ví dụ tiếng Trung (TTS zh-CN)" class="speak-btn btn btn-sm" style="flex-shrink:0;">🔊</button>` : ''}
                     </div>
                   `;
@@ -829,10 +885,11 @@
       ];
 
       const subNav = `
-        <div class="card" style="padding:10px 12px;">
-          <div class="tab-strip">
+        <div class="card flex-between" style="padding:10px 12px;gap:10px;">
+          <div class="tab-strip" style="flex:1;min-width:0;">
             ${types.map(t => `<button type="button" data-extype="${t.id}" class="extype-btn pill ${state.exType === t.id ? 'active' : ''}">${t.name}</button>`).join('')}
           </div>
+          ${renderPinyinInlineBtn()}
         </div>
       `;
 
@@ -877,8 +934,8 @@
           </div>
           <div class="word-bank">
             ${wb.map(w => `
-              <button type="button" data-wb-word="${esc(w.w)}" class="wb-chip hanzi ${usedWords.has(w.w) ? 'used' : ''}">
-                ${esc(w.w)}${state.showPinyin && w.p ? ` <span class="text-muted" style="font-size:12px;font-weight:400;">${esc(w.p)}</span>` : ''}
+              <button type="button" data-wb-word="${esc(w.w)}" class="wb-chip hanzi ${usedWords.has(w.w) ? 'used' : ''} ${state.showPinyin && w.p ? 'chip-py' : ''}">
+                ${state.showPinyin && w.p && w.p.trim().split(/\s+/).length === (w.w.match(/[\u4e00-\u9fff]/g) || []).length ? renderZhPy(w.w, w.p) : `${esc(w.w)}${state.showPinyin && w.p ? ` <span class="text-muted" style="font-size:12px;font-weight:400;">${esc(w.p)}</span>` : ''}`}
               </button>
             `).join('')}
           </div>
@@ -887,10 +944,12 @@
               const blanks = q.q.split(/_{3,}/), expectedParts = q.a.split('/').map(s => s.trim()).filter(Boolean);
               const userVal = store[q.n], userArr = Array.isArray(userVal) ? userVal : [userVal || ''];
               const ok = checked && isD1Correct(q, userVal);
+              const qSyls = q.qpy ? String(q.qpy).trim().split(/\s+/).filter(Boolean) : [];
+              const cursor = { i: 0 };
 
               let sentenceHtml = '';
               blanks.forEach((seg, bi) => {
-                sentenceHtml += esc(seg);
+                sentenceHtml += renderZhPyCursor(seg, qSyls, cursor);
                 if (bi < blanks.length - 1) {
                   const val = userArr[bi] || '';
                   const isAct = state.activeSlot && state.activeSlot.qNum === q.n && state.activeSlot.blankIdx === bi;
@@ -904,7 +963,7 @@
               let fullSent = (() => { let bi = 0; return q.q.replace(/_{3,}/g, () => expectedParts[bi++] || q.a); })();
               return `
                 <div class="sub-card ${checked ? (ok ? 'ok-bg' : 'err-bg') : ''}" style="display:flex;flex-direction:column;gap:6px;">
-                  <div class="hanzi" style="font-size:15px;line-height:1.9;">
+                  <div class="hanzi ${state.showPinyin && q.qpy ? 'has-py' : ''}" style="font-size:15px;line-height:1.9;">
                     <span class="text-muted" style="font-size:12px;font-weight:700;margin-right:6px;">${q.n}.</span>${sentenceHtml}
                   </div>
                   ${checked ? `
@@ -939,18 +998,18 @@
               const sel = store[q.n] || '', ok = checked && sel === q.a;
               return `
                 <div class="sub-card ${checked ? (ok ? 'ok-bg' : 'err-bg') : ''}" style="display:flex;flex-direction:column;gap:10px;">
-                  <div class="hanzi" style="font-size:15px;font-weight:500;">
-                    <span class="text-muted" style="font-size:12px;font-weight:700;margin-right:6px;">${q.n}.</span>${esc(q.q)}
+                  <div class="hanzi ${state.showPinyin && q.qpy ? 'has-py' : ''}" style="font-size:15px;font-weight:500;">
+                    <span class="text-muted" style="font-size:12px;font-weight:700;margin-right:6px;">${q.n}.</span>${renderZhPy(q.q, q.qpy)}
                   </div>
                   <div class="mcq-grid">
-                    ${q.o.map(([k, txt]) => {
+                    ${q.o.map(([k, txt, optPy]) => {
                       const isSel = sel === k, isRight = k === q.a;
                       let cls = '';
                       if (checked) { if (isRight) cls = 'ok-bg'; else if (isSel) cls = 'err-bg'; }
                       else if (isSel) cls = 'selected';
                       return `
-                        <button type="button" data-mcq-q="${q.n}" data-mcq-opt="${k}" class="mcq-opt ${cls}">
-                          <strong style="flex-shrink:0;">${k}.</strong><span class="hanzi">${esc(txt)}</span>
+                        <button type="button" data-mcq-q="${q.n}" data-mcq-opt="${k}" class="mcq-opt ${cls} ${state.showPinyin && optPy ? 'chip-py' : ''}">
+                          <strong style="flex-shrink:0;">${k}.</strong><span class="hanzi">${renderZhPy(txt, optPy)}</span>
                         </button>
                       `;
                     }).join('')}
@@ -986,18 +1045,20 @@
                     <button type="button" data-reorder-clear="${q.n}" class="reorder-clear text-muted" style="font-size:12px;text-decoration:underline;">Xóa xếp lại</button>
                   </div>
                   <div class="reorder-tray">
-                    ${picked.length ? picked.map((pIdx, pos) => `
-                      <button type="button" data-reorder-remove-q="${q.n}" data-reorder-pos="${pos}" class="reorder-placed hanzi">${esc(q.pts[pIdx])}</button>
-                    `).join('') : `<span style="font-size:12px;color:var(--placeholder);padding:0 4px;">Bấm các thẻ từ bên dưới để ghép câu...</span>`}
+                    ${picked.length ? picked.map((pIdx, pos) => {
+                      const ptPy = (q.ppy && q.ppy[pIdx]) || '';
+                      return `<button type="button" data-reorder-remove-q="${q.n}" data-reorder-pos="${pos}" class="reorder-placed hanzi ${state.showPinyin && ptPy ? 'chip-py' : ''}">${renderZhPy(q.pts[pIdx], ptPy)}</button>`;
+                    }).join('') : `<span style="font-size:12px;color:var(--placeholder);padding:0 4px;">Bấm các thẻ từ bên dưới để ghép câu...</span>`}
                   </div>
                   <div class="flex-row">
-                    ${q.pts.map((part, idx) => `
-                      <button type="button" data-reorder-add-q="${q.n}" data-reorder-idx="${idx}" ${picked.includes(idx) ? 'disabled' : ''} class="reorder-chip hanzi">${esc(part)}</button>
-                    `).join('')}
+                    ${q.pts.map((part, idx) => {
+                      const ptPy = (q.ppy && q.ppy[idx]) || '';
+                      return `<button type="button" data-reorder-add-q="${q.n}" data-reorder-idx="${idx}" ${picked.includes(idx) ? 'disabled' : ''} class="reorder-chip hanzi ${state.showPinyin && ptPy ? 'chip-py' : ''}">${renderZhPy(part, ptPy)}</button>`;
+                    }).join('')}
                   </div>
                   ${checked ? `
                     <div class="flex-between" style="font-size:12px;">
-                      <span class="hanzi ${ok ? 'text-ok' : 'text-err'}" style="font-weight:600;">${ok ? '✓ Chính xác!' : `✗ Đáp án đúng: ${esc(q.a)}`}</span>
+                      <span class="hanzi ${ok ? 'text-ok' : 'text-err'} ${state.showPinyin && q.apy ? 'has-py' : ''}" style="font-weight:600;">${ok ? '✓ Chính xác!' : `✗ Đáp án đúng: ${renderZhPy(q.a, q.apy)}`}</span>
                       <button type="button" data-speak="${esc(q.a)}" class="speak-btn btn btn-sm">🔊</button>
                     </div>
                   ` : ''}
@@ -1026,12 +1087,12 @@
               if (ok) correctCount++;
               return `
                 <div class="sub-card ${checked ? (ok ? 'ok-bg' : 'err-bg') : ''}" style="display:flex;flex-direction:column;gap:8px;">
-                  <div style="font-size:12px;" class="text-muted"><strong>Câu ${q.n} (Câu sai):</strong> <span class="hanzi" style="font-size:14px;color:var(--foreground);font-weight:500;">${esc(q.w)}</span></div>
+                  <div style="font-size:12px;" class="text-muted"><strong>Câu ${q.n} (Câu sai):</strong> <span class="hanzi ${state.showPinyin && q.wpy ? 'has-py' : ''}" style="font-size:15px;color:var(--foreground);font-weight:500;">${renderZhPy(q.w, q.wpy)}</span></div>
                   <input type="text" data-d4-q="${q.n}" value="${esc(val)}" class="d4-input input-ctrl hanzi" style="width:100%;background:var(--card);" />
                   ${checked ? `
                     <div style="font-size:12px;display:flex;flex-direction:column;gap:4px;">
                       <div class="flex-between">
-                        <span class="hanzi ${ok ? 'text-ok' : 'text-err'}" style="font-weight:600;">${ok ? '✓ Sửa chính xác!' : `✗ Câu đúng: ${esc(q.a)}`}</span>
+                        <span class="hanzi ${ok ? 'text-ok' : 'text-err'} ${state.showPinyin && q.apy ? 'has-py' : ''}" style="font-weight:600;">${ok ? '✓ Sửa chính xác!' : `✗ Câu đúng: ${renderZhPy(q.a, q.apy)}`}</span>
                         <button type="button" data-speak="${esc(q.a)}" class="speak-btn btn btn-sm">🔊</button>
                       </div>
                       ${q.exp ? `<div class="text-muted">💡 Giải thích: ${esc(q.exp)}</div>` : ''}
@@ -1067,7 +1128,7 @@
                         <span style="font-weight:700;color:var(--primary);">Đáp án gợi ý ${val.trim() ? `(độ khớp ký tự: ${sim}%)` : ''}:</span>
                         <button type="button" data-speak="${esc(q.a)}" class="speak-btn btn btn-sm">🔊 Nghe</button>
                       </div>
-                      <div class="hanzi" style="font-size:14px;font-weight:500;">${esc(q.a)}</div>
+                      <div class="hanzi ${state.showPinyin && q.apy ? 'has-py' : ''}" style="font-size:15px;font-weight:500;">${renderZhPy(q.a, q.apy)}</div>
                     </div>
                   ` : ''}
                 </div>
@@ -1097,24 +1158,28 @@
             <p class="text-muted" style="margin:2px 0 0;font-size:12px;">Dịch từng lượt hội thoại, sau đó bấm "Hiện đáp án" để so sánh cách diễn đạt tự nhiên nhất.</p>
           </div>
           <div style="display:flex;flex-direction:column;gap:12px;">
-            ${data.s.map((line, i) => `
-              <div class="sub-card" style="display:flex;flex-direction:column;gap:8px;">
-                <div class="flex-start-between">
-                  <div class="${isZhSrc ? 'hanzi' : ''}" style="font-size:${isZhSrc ? '15px' : '14px'};font-weight:500;">${esc(line)}</div>
-                  ${isZhSrc ? `<button type="button" data-speak="${esc(line)}" class="speak-btn btn btn-sm" style="flex-shrink:0;">🔊</button>` : ''}
-                </div>
-                <textarea rows="2" data-dt-key="${key}" data-dt-idx="${i}" placeholder="${isZhSrc ? 'Nhập bản dịch tiếng Việt...' : 'Nhập bản dịch tiếng Trung...'}" class="dt-input textarea-ctrl ${isZhSrc ? '' : 'hanzi'}" style="background:var(--card);">${esc(store[i] || '')}</textarea>
-                ${checked && data.a[i] ? `
-                  <div class="card" style="padding:10px 12px;font-size:12px;">
-                    <div class="flex-between" style="margin-bottom:4px;">
-                      <span style="font-weight:700;color:var(--primary);">Bản dịch mẫu:</span>
-                      ${!isZhSrc ? `<button type="button" data-speak="${esc(data.a[i])}" class="speak-btn btn btn-sm">🔊</button>` : ''}
-                    </div>
-                    <div class="${isZhSrc ? '' : 'hanzi'}" style="font-size:13px;">${esc(data.a[i])}</div>
+            ${data.s.map((line, i) => {
+              const srcPy = isZhSrc && data.spy ? data.spy[i] : '';
+              const ansPy = !isZhSrc && data.apy ? data.apy[i] : '';
+              return `
+                <div class="sub-card" style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="flex-start-between">
+                    <div class="${isZhSrc ? 'hanzi' : ''} ${isZhSrc && state.showPinyin && srcPy ? 'has-py' : ''}" style="font-size:${isZhSrc ? '15px' : '14px'};font-weight:500;">${isZhSrc ? renderZhPy(line, srcPy) : esc(line)}</div>
+                    ${isZhSrc ? `<button type="button" data-speak="${esc(line)}" class="speak-btn btn btn-sm" style="flex-shrink:0;">🔊</button>` : ''}
                   </div>
-                ` : ''}
-              </div>
-            `).join('')}
+                  <textarea rows="2" data-dt-key="${key}" data-dt-idx="${i}" placeholder="${isZhSrc ? 'Nhập bản dịch tiếng Việt...' : 'Nhập bản dịch tiếng Trung...'}" class="dt-input textarea-ctrl ${isZhSrc ? '' : 'hanzi'}" style="background:var(--card);">${esc(store[i] || '')}</textarea>
+                  ${checked && data.a[i] ? `
+                    <div class="card" style="padding:10px 12px;font-size:12px;">
+                      <div class="flex-between" style="margin-bottom:4px;">
+                        <span style="font-weight:700;color:var(--primary);">Bản dịch mẫu:</span>
+                        ${!isZhSrc ? `<button type="button" data-speak="${esc(data.a[i])}" class="speak-btn btn btn-sm">🔊</button>` : ''}
+                      </div>
+                      <div class="${isZhSrc ? '' : 'hanzi'} ${!isZhSrc && state.showPinyin && ansPy ? 'has-py' : ''}" style="font-size:${isZhSrc ? '13px' : '15px'};">${isZhSrc ? esc(data.a[i]) : renderZhPy(data.a[i], ansPy)}</div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
           </div>
         </section>
         ${renderExActionBar(lesson, key, checked ? 'Đã mở bản dịch mẫu' : 'Hoàn thành bản dịch rồi bấm Hiện đáp án')}
@@ -1135,9 +1200,17 @@
         const opts = [v, ...distractors].sort(() => Math.random() - 0.5);
         questions.push({
           id: `v-${idx}`, badge: `${v.lessonName} · Từ vựng`,
-          prompt: askZhToVi ? `Nghĩa của từ “${v.h}” ${state.showPinyin ? '(' + v.p + ')' : ''} là gì?` : `Từ tiếng Trung nào mang nghĩa “${v.m}”?`,
+          prompt: askZhToVi ? `Nghĩa của từ “${v.h}” là gì?` : `Từ tiếng Trung nào mang nghĩa “${v.m}”?`,
+          promptPy: askZhToVi ? v.p : '',
+          promptZhOnly: askZhToVi ? v.h : '',
           speakText: v.h, audioSlice: v.at || null,
-          options: opts.map((o, oi) => ({ key: String.fromCharCode(65 + oi), label: askZhToVi ? o.m : `${o.h} (${o.p})`, isCorrect: o.h === v.h })),
+          options: opts.map((o, oi) => ({
+            key: String.fromCharCode(65 + oi),
+            label: askZhToVi ? o.m : o.h,
+            optPy: askZhToVi ? '' : o.p,
+            optSc: askZhToVi ? '' : o.sc,
+            isCorrect: o.h === v.h
+          })),
           chosen: null
         });
       });
@@ -1145,8 +1218,8 @@
       [...allMcq].sort(() => Math.random() - 0.5).slice(0, nMcq).forEach((m, idx) => {
         questions.push({
           id: `m-${idx}`, badge: `${m.lessonName} · Ngữ pháp & Vận dụng`,
-          prompt: m.q, speakText: '', audioSlice: null,
-          options: m.o.map(([k, txt]) => ({ key: k, label: txt, isCorrect: k === m.a })),
+          prompt: m.q, promptPy: m.qpy || '', speakText: '', audioSlice: null,
+          options: m.o.map(([k, txt, optPy]) => ({ key: k, label: txt, optPy: optPy || '', isCorrect: k === m.a })),
           chosen: null
         });
       });
@@ -1187,6 +1260,7 @@
               <p class="text-muted" style="margin:2px 0 0;font-size:12px;">${qz.submitted ? `Kết quả: ${right} / ${qz.questions.length} câu đúng (${Math.round(right / qz.questions.length * 100)}%)` : 'Chọn đáp án cho từng câu rồi bấm Nộp bài'}</p>
             </div>
             <div class="flex-row">
+              ${renderPinyinInlineBtn()}
               <button type="button" data-start-quiz="${qz.scope}" class="start-quiz-btn btn">Đề mới</button>
               ${!qz.submitted ? `<button type="button" id="submit-quiz-btn" class="btn btn-primary">Nộp bài</button>` : ''}
             </div>
@@ -1195,12 +1269,15 @@
             ${qz.questions.map((q, qi) => {
               const selOpt = q.options.find(o => o.key === q.chosen);
               const isOk = qz.submitted && selOpt && selOpt.isCorrect;
+              const promptRendered = q.promptZhOnly
+                ? `${esc(q.prompt)}${state.showPinyin && q.promptPy ? ` <span class="text-muted" style="font-size:13px;">(${esc(q.promptPy)})</span>` : ''}`
+                : renderZhPy(q.prompt, q.promptPy);
               return `
                 <div class="sub-card ${qz.submitted ? (isOk ? 'ok-bg' : 'err-bg') : ''}" style="display:flex;flex-direction:column;gap:10px;">
                   <div class="flex-start-between">
                     <div>
                       <span class="pos-tag">${esc(q.badge)}</span>
-                      <div class="hanzi" style="font-size:15px;font-weight:500;margin-top:6px;">${qi + 1}. ${esc(q.prompt)}</div>
+                      <div class="hanzi ${!q.promptZhOnly && state.showPinyin && q.promptPy ? 'has-py' : ''}" style="font-size:15px;font-weight:500;margin-top:6px;">${qi + 1}. ${promptRendered}</div>
                     </div>
                     ${q.audioSlice && hasLocalAudio(q.audioSlice[0])
                       ? `<button type="button" data-slice-tid="${q.audioSlice[0]}" data-slice-s="${q.audioSlice[1]}" data-slice-e="${q.audioSlice[2]}" class="slice-play-btn btn btn-sm studio-badge" style="border-color:var(--success);flex-shrink:0;">🎙</button>`
@@ -1211,7 +1288,10 @@
                       let cls = '';
                       if (qz.submitted) { if (o.isCorrect) cls = 'ok-bg'; else if (q.chosen === o.key) cls = 'err-bg'; }
                       else if (q.chosen === o.key) cls = 'selected';
-                      return `<button type="button" data-quiz-qi="${qi}" data-quiz-key="${o.key}" class="quiz-opt ${cls}"><strong>${o.key}.</strong><span class="hanzi">${esc(o.label)}</span></button>`;
+                      const optHtml = o.optSc
+                        ? `${esc(o.label)}${state.showPinyin ? ` <span style="font-size:12px;">(${renderCompactSyllables(o.optSc, o.optPy)})</span>` : ''}`
+                        : renderZhPy(o.label, o.optPy);
+                      return `<button type="button" data-quiz-qi="${qi}" data-quiz-key="${o.key}" class="quiz-opt ${cls} ${!o.optSc && state.showPinyin && o.optPy ? 'chip-py' : ''}"><strong>${o.key}.</strong><span class="hanzi">${optHtml}</span></button>`;
                     }).join('')}
                   </div>
                 </div>
@@ -1358,6 +1438,7 @@
       if (tabBtn) { state.tab = tabBtn.dataset.tab; renderWorkspace(); return; }
 
       if (e.target.closest('#toggle-trans-btn')) { state.showTranslations = !state.showTranslations; renderWorkspace(); return; }
+      if (e.target.closest('.inline-pinyin-toggle')) { state.showPinyin = !state.showPinyin; saveState(); renderAll(); return; }
 
       const vmBtn = e.target.closest('.vmode-btn');
       if (vmBtn) { state.vocabMode = vmBtn.dataset.vmode; state.flashFlipped = false; renderWorkspace(); return; }
